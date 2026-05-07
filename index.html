@@ -96,6 +96,10 @@ body{
     border-bottom:1px solid #334155;
 }
 
+.table-wrapper{
+    overflow-x:auto;
+}
+
 table{
     width:100%;
     border-collapse:collapse;
@@ -142,6 +146,11 @@ tr:hover{
 .footer{
     margin-top:20px;
     text-align:center;
+    color:#94a3b8;
+}
+
+.loader{
+    margin-top:20px;
     color:#94a3b8;
 }
 
@@ -218,8 +227,10 @@ tr:hover{
 <div class="table-box">
 
     <div class="table-title">
-        Recent Logs
+        All Health Logs
     </div>
+
+    <div class="table-wrapper">
 
     <table>
 
@@ -241,6 +252,8 @@ tr:hover{
 
     </table>
 
+    </div>
+
 </div>
 
 <div class="footer">
@@ -250,16 +263,13 @@ tr:hover{
 <script>
 
 // =======================================
-// REPLACE THIS WITH YOUR SHEET ID
+// GOOGLE SHEET CSV LINK
 // =======================================
 
-const SHEET_ID =
-"1MH-auoTrpTUXO_5HFz7RbfwAboC_1sgJttWNy93k8_4";
+const csvUrl =
+"https://docs.google.com/spreadsheets/d/e/2PACX-1vQkgSP-LqdFv6BYn7TNrtR508RXEwVlDsMHogbkDLRKvXQURsI_ODjpQIsk1xHew2K2TgjwrOTA2UTP/pub?output=csv";
 
 // =======================================
-
-const API =
-`https://opensheet.elk.sh/${SHEET_ID}/Sheet1`;
 
 function getStatus(hr, spo2, temp){
 
@@ -328,25 +338,57 @@ async function loadData(){
     try{
 
         const response =
-        await fetch(API);
+        await fetch(csvUrl);
 
-        const data =
-        await response.json();
+        const csvText =
+        await response.text();
+
+        const rows =
+        csvText.trim().split("\n");
+
+        // Remove Header
+        rows.shift();
+
+        let data = [];
+
+        rows.forEach(row=>{
+
+            const cols = row.split(",");
+
+            if(cols.length >= 4){
+
+                data.push({
+
+                    time: cols[0],
+
+                    hr: Number(cols[1]),
+
+                    spo2: Number(cols[2]),
+
+                    temp: Number(cols[3])
+
+                });
+            }
+        });
 
         if(data.length == 0)
             return;
+
+        // =========================
+        // LATEST VALUES
+        // =========================
 
         const latest =
         data[data.length - 1];
 
         const hr =
-        Number(latest.hr);
+        latest.hr;
 
         const spo2 =
-        Number(latest.spo2);
+        latest.spo2;
 
         const temp =
-        Number(latest.temp);
+        latest.temp;
 
         const hrBox =
         document.getElementById("hr");
@@ -369,46 +411,47 @@ async function loadData(){
         tempBox.className =
         `value ${getColor(temp,"temp")}`;
 
+        // =========================
+        // TABLE LOGS
+        // =========================
+
         let html = "";
 
         const reversed =
         [...data].reverse();
 
-        reversed.slice(0,20).forEach(item=>{
-
-            const h =
-            Number(item.hr);
-
-            const s =
-            Number(item.spo2);
-
-            const t =
-            Number(item.temp);
+        reversed.forEach(item=>{
 
             const status =
-            getStatus(h,s,t);
+            getStatus(
+                item.hr,
+                item.spo2,
+                item.temp
+            );
 
             html += `
             <tr>
 
                 <td>${item.time}</td>
 
-                <td class="${getColor(h,"hr")}">
-                    ${h}
+                <td class="${getColor(item.hr,"hr")}">
+                    ${item.hr}
                 </td>
 
-                <td class="${getColor(s,"spo2")}">
-                    ${s}
+                <td class="${getColor(item.spo2,"spo2")}">
+                    ${item.spo2}
                 </td>
 
-                <td class="${getColor(t,"temp")}">
-                    ${t}
+                <td class="${getColor(item.temp,"temp")}">
+                    ${item.temp}
                 </td>
 
                 <td>
+
                     <span class="badge ${status.badge}">
                         ${status.text}
                     </span>
+
                 </td>
 
             </tr>
@@ -419,11 +462,23 @@ async function loadData(){
         .innerHTML = html;
 
     }
-    catch(err){
+    catch(error){
 
-        console.log(err);
+        console.log(error);
+
+        document.getElementById("logs")
+        .innerHTML =
+        `
+        <tr>
+            <td colspan="5">
+                Failed to Load Google Sheets Data
+            </td>
+        </tr>
+        `;
     }
 }
+
+// =======================================
 
 loadData();
 
